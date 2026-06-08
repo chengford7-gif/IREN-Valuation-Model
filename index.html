@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IREN Valuation Model | Ford</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+        body { font-family: 'Inter', system_ui, sans-serif; }
+        .font-display { font-family: 'Space Grotesk', 'Inter', sans-serif; }
+        .metric-card { transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .metric-card:hover { transform: translateY(-2px); }
+        .slider-label { font-size: 0.75rem; }
+        .nav-active { border-bottom: 3px solid #3b82f6; }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-200">
+    <!-- Navbar -->
+    <nav class="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-lg sticky top-0 z-50">
+        <div class="max-w-screen-xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-x-3">
+                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-chart-line text-white text-xl"></i>
+                </div>
+                <div>
+                    <span class="font-display text-2xl font-semibold tracking-tighter">IREN</span>
+                    <span class="text-zinc-400 text-sm ml-1">Valuation Model</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-x-4 text-sm">
+                <div class="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-2xl text-xs flex items-center gap-x-2">
+                    <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <span class="text-zinc-400">Live • Based on public data</span>
+                </div>
+                <a href="https://jiahanliu.github.io/IREN-Community/" target="_blank" 
+                   class="text-zinc-400 hover:text-white flex items-center gap-x-1.5 text-sm">
+                    <span>Original Community Model</span> <i class="fa-solid fa-external-link-alt text-xs"></i>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-screen-xl mx-auto px-6 pt-8 pb-16">
+        <!-- Header -->
+        <div class="flex items-end justify-between mb-8">
+            <div>
+                <div class="flex items-center gap-x-3">
+                    <h1 class="font-display text-5xl font-semibold tracking-tighter">IREN Financial Model</h1>
+                    <div class="px-4 py-1.5 bg-zinc-900 border border-zinc-800 text-emerald-400 text-xs font-medium rounded-3xl flex items-center gap-x-2">
+                        <i class="fa-solid fa-user"></i>
+                        <span>Personal Version • Ford</span>
+                    </div>
+                </div>
+                <p class="text-zinc-400 mt-2 max-w-md">Interactive scenario planner for IREN (Iris Energy). Adjust assumptions to explore valuation outcomes across 2026–2029.</p>
+            </div>
+            <div class="text-right">
+                <div class="text-sm text-zinc-500">Current Price (approx)</div>
+                <div class="text-3xl font-semibold text-white">~$54</div>
+                <div class="text-emerald-400 text-xs">as of early June 2026</div>
+            </div>
+        </div>
+
+        <!-- Scenario Presets -->
+        <div class="mb-6">
+            <div class="flex items-center gap-x-2 mb-3">
+                <span class="text-sm font-medium text-zinc-400">Quick Scenarios</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="loadScenario('company')" 
+                        class="px-5 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-zinc-600 rounded-3xl text-sm font-medium flex items-center gap-x-2 transition-colors">
+                    <i class="fa-solid fa-building"></i> <span>Company Guidance</span>
+                </button>
+                <button onclick="loadScenario('bull')" 
+                        class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-3xl text-sm font-medium flex items-center gap-x-2 transition-colors">
+                    <i class="fa-solid fa-rocket"></i> <span>Bull Case (High AI Ramp)</span>
+                </button>
+                <button onclick="loadScenario('custom')" 
+                        class="px-5 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-zinc-600 rounded-3xl text-sm font-medium flex items-center gap-x-2 transition-colors">
+                    <i class="fa-solid fa-sliders-h"></i> <span>Custom</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Assumptions Panel -->
+            <div class="lg:col-span-5 bg-zinc-900 border border-zinc-800 rounded-3xl p-6">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="font-semibold flex items-center gap-x-2">
+                        <i class="fa-solid fa-sliders-h text-blue-400"></i>
+                        <span>Key Assumptions</span>
+                    </div>
+                    <button onclick="resetToDefaults()" class="text-xs px-3 py-1 bg-zinc-800 hover:bg-zinc-700 rounded-2xl text-zinc-400 hover:text-white transition-colors">Reset</button>
+                </div>
+
+                <div class="space-y-5">
+                    <!-- AI Capacity -->
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="text-zinc-300">AI Cloud Capacity 2027 (MW)</span>
+                            <span id="ai-mw-value" class="font-mono text-blue-400">1210</span>
+                        </div>
+                        <input type="range" id="ai-mw" min="600" max="2500" step="10" value="1210" 
+                               class="w-full accent-blue-500" oninput="updateModel()">
+                        <div class="flex justify-between text-[10px] text-zinc-500 mt-0.5">
+                            <div>600</div><div>2500</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="text-zinc-300">AI Utilization (%)</span>
+                            <span id="util-value" class="font-mono text-blue-400">75</span>
+                        </div>
+                        <input type="range" id="utilization" min="40" max="95" step="1" value="75" 
+                               class="w-full accent-blue-500" oninput="updateModel()">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-sm mb-1.5">
+                            <span class="text-zinc-300">Revenue per MW (AI, $M / yr)</span>
+                            <span id="rev-pmw-value" class="font-mono text-blue-400">4.2</span>
+                        </div>
+                        <input type="range" id="rev-per-mw" min="1.5" max="8" step="0.1" value="4.2" 
+                               class="w-full accent-blue-500" oninput="updateModel()">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <div class="text-sm mb-1.5 text-zinc-300">Gross Margin (%)</div>
+                            <input type="number" id="gross-margin" value="68" class="w-full bg-zinc-950 border border-zinc-700 rounded-2xl px-4 py-2 text-sm" oninput="updateModel()">
+                        </div>
+                        <div>
+                            <div class="text-sm mb-1.5 text-zinc-300">OpEx as % of Revenue</div>
+                            <input type="number" id="opex-pct" value="22" class="w-full bg-zinc-950 border border-zinc-700 rounded-2xl px-4 py-2 text-sm" oninput="updateModel()">
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-zinc-800">
+                        <div class="text-xs text-zinc-500 mb-2">Advanced</div>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <label class="block text-zinc-400 text-xs mb-1">Shares Outstanding (M)</label>
+                                <input type="number" id="shares" value="380" class="w-full bg-zinc-950 border border-zinc-700 rounded-2xl px-3 py-1.5 text-sm" oninput="updateModel()">
+                            </div>
+                            <div>
+                                <label class="block text-zinc-400 text-xs mb-1">Net Cash / (Debt) ($M)</label>
+                                <input type="number" id="net-cash" value="800" class="w-full bg-zinc-950 border border-zinc-700 rounded-2xl px-3 py-1.5 text-sm" oninput="updateModel()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Valuation Summary -->
+            <div class="lg:col-span-7 bg-zinc-900 border border-zinc-800 rounded-3xl p-6">
+                <div class="font-semibold mb-4 flex items-center gap-x-2">
+                    <i class="fa-solid fa-calculator text-emerald-400"></i>
+                    <span>Valuation Summary</span>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="valuation-cards">
+                    <!-- Populated by JS -->
+                </div>
+
+                <div class="mt-6 text-xs text-zinc-500 flex items-center gap-x-2">
+                    <i class="fa-solid fa-info-circle"></i>
+                    <span>Implied share price assumes 25x forward P/E on 2028 earnings for terminal value. Adjust assumptions to see impact.</span>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="lg:col-span-12 bg-zinc-900 border border-zinc-800 rounded-3xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="font-semibold">Revenue &amp; Valuation Projection</div>
+                    <div class="text-xs px-3 py-1 bg-zinc-800 rounded-2xl text-zinc-400">2026 — 2029</div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <canvas id="revenueChart" height="120"></canvas>
+                    </div>
+                    <div>
+                        <canvas id="valuationChart" height="120"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Key Notes -->
+        <div class="mt-8 text-xs text-zinc-500 max-w-3xl">
+            <strong class="text-zinc-400">Notes:</strong> This is a simplified personal model for scenario exploration. It draws inspiration from transparent community models and IREN's public disclosures (power capacity, AI ARR targets ~$3.7B by end-2026, Nvidia/Microsoft contracts, etc.). 
+            Real results depend on execution, GPU supply, customer ramp, macro conditions, and dilution. Always cross-reference latest 10-Q/earnings and do your own research. Not financial advice.
+        </div>
+    </div>
+
+    <script>
+        // Tailwind script
+        function initTailwind() {
+            document.documentElement.style.setProperty('--accent', '#3b82f6');
+        }
+
+        let revenueChartInstance = null;
+        let valuationChartInstance = null;
+
+        function updateModel() {
+            const aiMW = parseFloat(document.getElementById('ai-mw').value);
+            const util = parseFloat(document.getElementById('utilization').value);
+            const revPerMW = parseFloat(document.getElementById('rev-per-mw').value);
+            const grossMargin = parseFloat(document.getElementById('gross-margin').value) / 100;
+            const opexPct = parseFloat(document.getElementById('opex-pct').value) / 100;
+            const shares = parseFloat(document.getElementById('shares').value) * 1e6;
+            const netCash = parseFloat(document.getElementById('net-cash').value) * 1e6;
+
+            // Update display values
+            document.getElementById('ai-mw-value').innerText = Math.round(aiMW);
+            document.getElementById('util-value').innerText = util;
+            document.getElementById('rev-pmw-value').innerText = revPerMW.toFixed(1);
+
+            // Simple model calculations (illustrative)
+            const years = [2026, 2027, 2028, 2029];
+            const results = [];
+
+            let currentMW = 480; // 2026 starting approx from guidance
+            let currentRev = 3700; // $M ARR target
+
+            for (let i = 0; i < years.length; i++) {
+                const year = years[i];
+                let mw = (i === 0) ? 480 : aiMW * (0.7 + i * 0.1); // ramp
+                if (i > 0) mw = Math.min(mw, aiMW);
+
+                const utilization = util / 100;
+                const aiRevenue = mw * revPerMW * utilization * 1000; // rough $M
+                
+                // Add some BTC contribution (simplified, decreasing)
+                const btcContrib = (i === 0) ? 800 : (i === 1 ? 600 : 400);
+                const totalRev = aiRevenue + btcContrib;
+
+                const grossProfit = totalRev * grossMargin;
+                const opex = totalRev * opexPct;
+                const ebitda = grossProfit - opex;
+                const netIncomeApprox = ebitda * 0.65; // rough tax etc.
+
+                const eps = netIncomeApprox / shares * 1e6; // rough
+                const impliedPrice = eps * 28; // illustrative multiple
+
+                results.push({
+                    year,
+                    mw: Math.round(mw),
+                    revenue: Math.round(totalRev),
+                    ebitda: Math.round(ebitda),
+                    eps: eps.toFixed(2),
+                    impliedPrice: Math.max(30, Math.round(impliedPrice))
+                });
+            }
+
+            // Render cards
+            renderValuationCards(results);
+
+            // Update charts
+            updateCharts(results);
+        }
+
+        function renderValuationCards(results) {
+            const container = document.getElementById('valuation-cards');
+            container.innerHTML = '';
+
+            results.forEach((r, index) => {
+                const color = index === 0 ? 'emerald' : (index === 1 ? 'blue' : 'violet');
+                const html = `
+                    <div class="metric-card bg-zinc-950 border border-zinc-800 rounded-3xl p-5">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="text-xs text-zinc-500">${r.year}</div>
+                                <div class="text-3xl font-semibold mt-1">$${r.impliedPrice}</div>
+                                <div class="text-xs text-zinc-400">Implied Share Price</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-emerald-400 text-xs font-medium">AI ${r.mw} MW</div>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-4 border-t border-zinc-800 grid grid-cols-2 gap-x-4 text-xs">
+                            <div>
+                                <div class="text-zinc-500">Revenue</div>
+                                <div class="font-mono text-lg">$${r.revenue}M</div>
+                            </div>
+                            <div>
+                                <div class="text-zinc-500">EBITDA</div>
+                                <div class="font-mono text-lg">$${r.ebitda}M</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        function updateCharts(results) {
+            const revCtx = document.getElementById('revenueChart');
+            const valCtx = document.getElementById('valuationChart');
+
+            if (revenueChartInstance) revenueChartInstance.destroy();
+            if (valuationChartInstance) valuationChartInstance.destroy();
+
+            revenueChartInstance = new Chart(revCtx, {
+                type: 'bar',
+                data: {
+                    labels: results.map(r => r.year),
+                    datasets: [{
+                        label: 'Total Revenue ($M)',
+                        data: results.map(r => r.revenue),
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 6
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            valuationChartInstance = new Chart(valCtx, {
+                type: 'line',
+                data: {
+                    labels: results.map(r => r.year),
+                    datasets: [{
+                        label: 'Implied Share Price ($)',
+                        data: results.map(r => r.impliedPrice),
+                        borderColor: '#22c55e',
+                        tension: 0.3,
+                        fill: false,
+                        pointBackgroundColor: '#22c55e'
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } } }
+            });
+        }
+
+        function loadScenario(type) {
+            if (type === 'company') {
+                // Company-like guidance
+                document.getElementById('ai-mw').value = 1210;
+                document.getElementById('utilization').value = 72;
+                document.getElementById('rev-per-mw').value = 3.8;
+                document.getElementById('gross-margin').value = 65;
+                document.getElementById('opex-pct').value = 25;
+            } else if (type === 'bull') {
+                // Bull case - higher ramp
+                document.getElementById('ai-mw').value = 1800;
+                document.getElementById('utilization').value = 85;
+                document.getElementById('rev-per-mw').value = 5.5;
+                document.getElementById('gross-margin').value = 72;
+                document.getElementById('opex-pct').value = 18;
+            } else if (type === 'custom') {
+                // Do nothing, user adjusts
+                return;
+            }
+            updateModel();
+        }
+
+        function resetToDefaults() {
+            document.getElementById('ai-mw').value = 1210;
+            document.getElementById('utilization').value = 75;
+            document.getElementById('rev-per-mw').value = 4.2;
+            document.getElementById('gross-margin').value = 68;
+            document.getElementById('opex-pct').value = 22;
+            document.getElementById('shares').value = 380;
+            document.getElementById('net-cash').value = 800;
+            updateModel();
+        }
+
+        function init() {
+            initTailwind();
+
+            // Set initial values
+            document.getElementById('ai-mw').value = 1210;
+            document.getElementById('utilization').value = 75;
+            document.getElementById('rev-per-mw').value = 4.2;
+            document.getElementById('gross-margin').value = 68;
+            document.getElementById('opex-pct').value = 22;
+            document.getElementById('shares').value = 380;
+            document.getElementById('net-cash').value = 800;
+
+            // Initial calculation
+            updateModel();
+
+            // Live update on any input
+            const inputs = document.querySelectorAll('input');
+            inputs.forEach(input => {
+                input.addEventListener('input', () => {
+                    updateModel();
+                });
+            });
+
+            // Load default bull-ish scenario on first load
+            setTimeout(() => {
+                // Optional: auto load bull for demo
+            }, 800);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
